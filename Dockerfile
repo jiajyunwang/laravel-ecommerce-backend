@@ -1,9 +1,7 @@
-FROM php:8.2-fpm AS production
+FROM php:8.2.12-fpm AS production
 
 # System dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    nginx \
-    supervisor \
     libmagickwand-dev \
     libpng-dev \
     libzip-dev \
@@ -16,7 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # PHP extensions
 RUN pecl install imagick \
     && docker-php-ext-enable imagick \
-    && docker-php-ext-install \
+    && docker-php-ext-install -j$(nproc) \
         pdo_mysql \
         mbstring \
         xml \
@@ -55,15 +53,7 @@ RUN composer dump-autoload --optimize
 RUN chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R 775 storage bootstrap/cache
 
-# Nginx & Supervisor configuration
-COPY docker/nginx.conf /etc/nginx/sites-available/default
-COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
-# Entrypoint
-COPY docker/entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+EXPOSE 9001
 
-EXPOSE 80
-
-ENTRYPOINT ["/entrypoint.sh"]
-CMD ["/usr/bin/supervisord", "-n", "-c", "/etc/supervisor/supervisord.conf"]
+CMD ["php-fpm"]

@@ -12,7 +12,9 @@ use App\User;
 use App\Rules\MatchOldPassword;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Dompdf\Dompdf;
+use Auth;
 use Hash;
+use Session;
 use Carbon\Carbon;
 use Spatie\Activitylog\Models\Activity;
 use Illuminate\Support\Facades\Artisan;
@@ -281,5 +283,34 @@ class AdminController extends Controller
         return view('backend.order.index')
                     ->with('orders', $orders)
                     ->with('type', $type);
+    }
+
+    public function loginSubmit(Request $request){
+        $this->validate($request,[
+            'email'=>'required|email',
+            'password'=>'required|min:8',
+        ],[
+            'email.email' => 'Email 格式錯誤',
+            'password.min' => '密碼至少需要 8 個字元',
+        ]);
+        $data= $request->all();
+        if(Auth::attempt(['email' => $data['email'], 'password' => $data['password'], 'status'=>'active', 'role'=>'admin'])){
+            $request->session()->regenerate();
+            Session::put('user', $data['email']);
+            $token = $this->tokenCreate();
+            Session::put('token', $token);
+            return response()->json(['user' => [ 'email' => Auth::user()->email ]]);
+        }
+        else{
+            return response()->json(['messages' => '帳號或密碼錯誤'], 400);
+        }
+    }
+
+    public function tokenCreate(){
+        $user = Auth::user();
+        $user->tokens()->delete();
+        $token = $user->createToken($user->nickname)->plainTextToken;
+        $cleanToken = explode('|', $token)[1] ?? $token;
+        return $cleanToken;
     }
 }
