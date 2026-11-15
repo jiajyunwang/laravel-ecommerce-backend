@@ -12,8 +12,8 @@ class User
         if(Auth::check()){
             return $next($request);
         }
-        else{
-            return redirect()->route('login.form');
-        }
+        // else{
+        //     return redirect()->route('login.form');
+        // }
     }
 }
